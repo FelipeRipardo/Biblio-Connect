@@ -1,29 +1,36 @@
-import type { Aluno, Gestor, Material, Perfil, Professor } from '../types/api';
+import type { Aluno, CategoriaMaterial, Gestor, Material, Perfil, Professor } from '../types/api';
 
 //Dados fictícios do modo de visualização (/preview). Só são usados em desenvolvimento.
 
-//Favorito e leitura gravados por usuário (o back-end identifica o usuário pelo JWT)
+//Favorito e histórico de leitura gravados por usuário (o back-end identifica o usuário pelo JWT)
 export interface FavoritoMock {
+  id: number;
   usuarioId: number;
   materialId: number;
   favoritadoEm: string;
 }
 
-export interface LeituraMock {
+//Tabela historico_acessos: um registro por usuário e material
+export interface HistoricoMock {
   id: number;
   usuarioId: number;
   materialId: number;
   paginaAtual: number;
   totalPaginas: number | null;
-  concluida: boolean;
-  iniciadaEm: string;
-  ultimoAcessoEm: string;
+  acessadoEm: string;
+}
+
+//Categoria de interesse de um usuário (tabela usuario_interesses), usada só para simular GET /api/recomendacoes
+export interface InteresseMock {
+  usuarioId: number;
+  categoria: CategoriaMaterial;
 }
 
 export interface BancoMock {
   materiais: Material[];
   favoritos: FavoritoMock[];
-  leituras: LeituraMock[];
+  historico: HistoricoMock[];
+  interesses: InteresseMock[];
   gestores: Gestor[];
   alunos: Aluno[];
   professores: Professor[];
@@ -85,16 +92,23 @@ export function bancoInicial(): BancoMock {
     ],
     //Leituras e favoritos do aluno fictício (id 20) e da professora (id 10)
     favoritos: [
-      { usuarioId: 20, materialId: 30, favoritadoEm: diasAtrasIso(1) },
-      { usuarioId: 20, materialId: 36, favoritadoEm: diasAtrasIso(3) },
-      { usuarioId: 20, materialId: 33, favoritadoEm: diasAtrasIso(6) },
-      { usuarioId: 10, materialId: 30, favoritadoEm: diasAtrasIso(2) },
+      { id: 400, usuarioId: 20, materialId: 30, favoritadoEm: diasAtrasIso(1) },
+      { id: 401, usuarioId: 20, materialId: 36, favoritadoEm: diasAtrasIso(3) },
+      { id: 402, usuarioId: 20, materialId: 33, favoritadoEm: diasAtrasIso(6) },
+      { id: 403, usuarioId: 10, materialId: 30, favoritadoEm: diasAtrasIso(2) },
     ],
-    leituras: [
-      { id: 500, usuarioId: 20, materialId: 30, paginaAtual: 5, totalPaginas: 12, concluida: false, iniciadaEm: diasAtrasIso(6), ultimoAcessoEm: diasAtrasIso(0.1) },
-      { id: 501, usuarioId: 20, materialId: 33, paginaAtual: 15, totalPaginas: null, concluida: false, iniciadaEm: diasAtrasIso(4), ultimoAcessoEm: diasAtrasIso(1.5) },
-      { id: 502, usuarioId: 20, materialId: 36, paginaAtual: 12, totalPaginas: 12, concluida: true, iniciadaEm: diasAtrasIso(20), ultimoAcessoEm: diasAtrasIso(8) },
-      { id: 503, usuarioId: 10, materialId: 30, paginaAtual: 9, totalPaginas: 12, concluida: false, iniciadaEm: diasAtrasIso(10), ultimoAcessoEm: diasAtrasIso(2) },
+    //Concluída = página atual igual ao total de páginas (Dom Casmurro, do aluno)
+    historico: [
+      { id: 500, usuarioId: 20, materialId: 30, paginaAtual: 5, totalPaginas: 12, acessadoEm: diasAtrasIso(0.1) },
+      { id: 501, usuarioId: 20, materialId: 33, paginaAtual: 15, totalPaginas: null, acessadoEm: diasAtrasIso(1.5) },
+      { id: 502, usuarioId: 20, materialId: 36, paginaAtual: 12, totalPaginas: 12, acessadoEm: diasAtrasIso(8) },
+      { id: 503, usuarioId: 10, materialId: 30, paginaAtual: 9, totalPaginas: 12, acessadoEm: diasAtrasIso(2) },
+    ],
+    //O aluno (id 20) começa sem interesses, para mostrar o convite e as novidades do acervo;
+    //a professora (id 10) já escolheu categorias e vê recomendações personalizadas
+    interesses: [
+      { usuarioId: 10, categoria: 'CIENTIFICO' },
+      { usuarioId: 10, categoria: 'DIDATICO' },
     ],
     gestores: [
       { id: 2, nome: 'Carlos Mendes', email: 'carlos.gestor@escola.edu.br', perfil: 'GESTOR' },

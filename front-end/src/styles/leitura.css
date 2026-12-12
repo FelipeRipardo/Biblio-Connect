@@ -340,3 +340,18 @@
     height: 70vh;
   }
 }
+
+/* Ações de cada item do histórico: continuar/ler novamente e remover */
+.historico__acao {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+@media (max-width: 720px) {
+  .historico__acao {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}

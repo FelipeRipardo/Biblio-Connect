@@ -16,6 +16,7 @@ const TELAS: { perfil: Perfil; titulo: string; telas: Tela[] }[] = [
     titulo: '🎒 Aluno',
     telas: [
       { rotulo: 'Minha Área (continue de onde parou)', rota: '/aluno', nova: true },
+      { rotulo: 'Recomendações (sem interesses: convite + novidades)', rota: '/recomendacoes', nova: true },
       { rotulo: 'Acervo com favoritos e Público/Interno', rota: '/acervo', nova: true },
       { rotulo: 'Detalhes de material público (com Baixar)', rota: '/acervo/30', nova: true },
       { rotulo: 'Detalhes de material interno (sem Baixar)', rota: '/acervo/32', nova: true },
@@ -55,7 +56,8 @@ const TELAS: { perfil: Perfil; titulo: string; telas: Tela[] }[] = [
     titulo: '👨‍🏫 Professor',
     telas: [
       { rotulo: 'Detalhes do material (sem editar/excluir)', rota: '/acervo/30' },
-      { rotulo: 'Painel do professor', rota: '/professor' },
+      { rotulo: 'Painel do professor (com recomendações)', rota: '/professor', nova: true },
+      { rotulo: 'Recomendações por interesses', rota: '/recomendacoes', nova: true },
       { rotulo: 'Histórico de leituras', rota: '/historico', nova: true },
       { rotulo: 'Alterar senha', rota: '/alterar-senha', nova: true },
     ],

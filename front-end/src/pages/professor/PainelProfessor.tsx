@@ -3,11 +3,13 @@ import { ApiError } from '../../api/http';
 import { buscarProfessor } from '../../api/professores';
 import { obterSessao } from '../../api/sessao';
 import { CartaoNumero, PainelLayout, type ItemMenu } from '../../components/PainelLayout';
+import { SecaoRecomendacoes } from '../../components/Recomendacoes';
 import type { Professor } from '../../types/api';
 
 const MENU_PROFESSOR: ItemMenu[] = [
   { icone: '📊', rotulo: 'Visão Geral', rota: '/professor', exato: true },
   { icone: '🔍', rotulo: 'Acervo Digital', rota: '/acervo' },
+  { icone: '✨', rotulo: 'Recomendações', rota: '/recomendacoes' },
   { icone: '📚', rotulo: 'Leituras da Turma' },
   { icone: '📖', rotulo: 'Atribuir Leituras' },
   { icone: '👥', rotulo: 'Meus Alunos' },
@@ -79,6 +81,8 @@ export function PainelProfessor() {
           )}
         </article>
       </section>
+
+      <SecaoRecomendacoes limite={4} compacta />
 
       <section className="faixa">
         <div>

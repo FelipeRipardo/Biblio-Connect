@@ -618,3 +618,55 @@ a.material__capa:hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Recomendações ---------- */
+.recomendacoes {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.recomendacoes__cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recomendacoes__cabecalho .cartao__titulo {
+  margin-bottom: 4px;
+}
+
+.recomendacoes__motivo {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--texto-suave);
+}
+
+.recomendacoes__convite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px dashed var(--azul-medio);
+  border-radius: var(--raio);
+  background: var(--info-fundo);
+  color: var(--info-texto);
+}
+
+.recomendacoes__convite div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recomendacoes__convite span {
+  font-size: 0.8rem;
+}
+
+.recomendacoes--compacta .acervo__grade {
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+}

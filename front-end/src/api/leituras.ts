@@ -1,17 +1,32 @@
-import type { Leitura, LeituraProgressoRequest } from '../types/api';
-import { get, post, put } from './http';
+import type { HistoricoLeitura, HistoricoProgressoRequest, MensagemResponse } from '../types/api';
+import { ApiError, del, get, post, put } from './http';
 
-//Histórico de leituras do usuário logado, da mais recente para a mais antiga
-export function listarLeituras(): Promise<Leitura[]> {
-  return get<Leitura[]>('/leituras');
+//Histórico de leitura do usuário logado (/api/historico), do acesso mais recente para o mais antigo
+export function listarHistorico(): Promise<HistoricoLeitura[]> {
+  return get<HistoricoLeitura[]>('/historico');
 }
 
-//Abre um material no leitor: cria a leitura se for a primeira vez ou devolve a existente
-//(com a página onde o usuário parou) e atualiza o último acesso
-export function iniciarOuContinuarLeitura(materialId: number): Promise<Leitura> {
-  return post<Leitura>('/leituras', { materialId });
+//Progresso do usuário em um material; nulo se ele ainda não abriu o material (404 no back-end)
+export async function buscarProgresso(materialId: number): Promise<HistoricoLeitura | null> {
+  try {
+    return await get<HistoricoLeitura>(`/historico/${materialId}`);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
 }
 
-export function salvarProgresso(id: number, dados: LeituraProgressoRequest): Promise<Leitura> {
-  return put<Leitura>(`/leituras/${id}`, dados);
+//Abre um material no leitor: cria o registro (página 1) se for a primeira vez ou devolve o existente
+//com a página onde o usuário parou, atualizando a data do último acesso
+export function registrarAcesso(materialId: number): Promise<HistoricoLeitura> {
+  return post<HistoricoLeitura>(`/historico/${materialId}`, undefined);
+}
+
+//Grava a página atual e o total de páginas (o back-end limita a página ao total)
+export function salvarProgresso(materialId: number, dados: HistoricoProgressoRequest): Promise<HistoricoLeitura> {
+  return put<HistoricoLeitura>(`/historico/${materialId}`, dados);
+}
+
+export function removerDoHistorico(materialId: number): Promise<MensagemResponse> {
+  return del<MensagemResponse>(`/historico/${materialId}`);
 }
