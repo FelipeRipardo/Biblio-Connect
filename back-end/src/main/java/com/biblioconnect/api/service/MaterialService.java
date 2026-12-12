@@ -168,5 +168,6 @@ public class MaterialService {
         material.setEditora(dto.editora() != null ? dto.editora().trim() : null);
         material.setUrlArquivo(dto.urlArquivo().trim());
         material.setCapaUrl(dto.capaUrl() != null ? dto.capaUrl().trim() : null);
+        material.setVisibilidade(dto.visibilidade());
     }
 }

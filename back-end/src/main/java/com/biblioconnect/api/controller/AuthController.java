@@ -1,6 +1,7 @@
 package com.biblioconnect.api.controller;
 
 import com.biblioconnect.api.domain.Usuario;
+import com.biblioconnect.api.dto.AlterarSenhaRequestDTO;
 import com.biblioconnect.api.dto.EsqueciSenhaDTO;
 import com.biblioconnect.api.dto.LoginRequestDTO;
 import com.biblioconnect.api.dto.RedefinirSenhaDTO;
@@ -58,6 +59,22 @@ public class AuthController {
         try {
             authService.redefinirSenha(dto);
             return ResponseEntity.ok(Map.of("mensagem", "Senha redefinida com sucesso! Você já pode fazer login com a nova senha."));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/alterar-senha")
+    public ResponseEntity<?> alterarSenha(
+            @AuthenticationPrincipal Usuario usuarioLogado,
+            @RequestBody @Valid AlterarSenhaRequestDTO dto) {
+        if (usuarioLogado == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("erro", "Usuário não autenticado."));
+        }
+        try {
+            authService.alterarSenha(usuarioLogado, dto);
+            return ResponseEntity.ok(Map.of("mensagem", "Senha alterada com sucesso!"));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
         }

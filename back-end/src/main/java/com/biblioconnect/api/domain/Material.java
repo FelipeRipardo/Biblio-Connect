@@ -2,6 +2,7 @@ package com.biblioconnect.api.domain;
 
 import com.biblioconnect.api.domain.enums.CategoriaMaterial;
 import com.biblioconnect.api.domain.enums.TipoMaterial;
+import com.biblioconnect.api.domain.enums.Visibilidade;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -59,6 +60,10 @@ public class Material {
 
     @Column(name = "capa_url", length = 500)
     private String capaUrl;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Visibilidade visibilidade = Visibilidade.INTERNO;
 
     @Column(name = "criado_em", updatable = false)
     private LocalDateTime criadoEm;

@@ -1,0 +1,2 @@
+ALTER TABLE materiais
+    ADD COLUMN visibilidade VARCHAR(20) NOT NULL DEFAULT 'INTERNO';

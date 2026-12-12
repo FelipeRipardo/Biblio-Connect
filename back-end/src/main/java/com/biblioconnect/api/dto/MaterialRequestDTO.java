@@ -2,6 +2,7 @@ package com.biblioconnect.api.dto;
 
 import com.biblioconnect.api.domain.enums.CategoriaMaterial;
 import com.biblioconnect.api.domain.enums.TipoMaterial;
+import com.biblioconnect.api.domain.enums.Visibilidade;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -41,5 +42,8 @@ public record MaterialRequestDTO(
         @NotBlank(message = "A URL do arquivo digital (PDF/E-book) é obrigatória")
         String urlArquivo,
 
-        String capaUrl
+        String capaUrl,
+
+        @NotNull(message = "Informe se o material é PUBLICO ou INTERNO")
+        Visibilidade visibilidade
 ) {}

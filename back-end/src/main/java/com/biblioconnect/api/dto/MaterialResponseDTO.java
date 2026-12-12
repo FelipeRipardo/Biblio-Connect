@@ -3,6 +3,7 @@ package com.biblioconnect.api.dto;
 import com.biblioconnect.api.domain.Material;
 import com.biblioconnect.api.domain.enums.CategoriaMaterial;
 import com.biblioconnect.api.domain.enums.TipoMaterial;
+import com.biblioconnect.api.domain.enums.Visibilidade;
 
 import java.time.LocalDateTime;
 
@@ -20,6 +21,7 @@ public record MaterialResponseDTO(
         String editora,
         String urlArquivo,
         String capaUrl,
+        Visibilidade visibilidade,
         LocalDateTime criadoEm,
         LocalDateTime atualizadoEm
 ) {
@@ -38,6 +40,7 @@ public record MaterialResponseDTO(
                 m.getEditora(),
                 m.getUrlArquivo(),
                 m.getCapaUrl(),
+                m.getVisibilidade(),
                 m.getCriadoEm(),
                 m.getAtualizadoEm()
         );

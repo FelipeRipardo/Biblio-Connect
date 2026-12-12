@@ -3,6 +3,7 @@ package com.biblioconnect.api.service;
 import com.biblioconnect.api.domain.Aluno;
 import com.biblioconnect.api.domain.Usuario;
 import com.biblioconnect.api.domain.enums.Perfil;
+import com.biblioconnect.api.dto.AlterarSenhaRequestDTO;
 import com.biblioconnect.api.dto.EsqueciSenhaDTO;
 import com.biblioconnect.api.dto.LoginRequestDTO;
 import com.biblioconnect.api.dto.RedefinirSenhaDTO;
@@ -102,6 +103,29 @@ public class AuthService {
         usuario.setTokenRecuperacao(null);
         usuario.setTokenExpiracao(null);
 
+        usuarioRepository.save(usuario);
+    }
+
+    @Transactional
+    public void alterarSenha(Usuario usuarioLogado, AlterarSenhaRequestDTO dto) {
+        if (!dto.novaSenha().equals(dto.confirmarNovaSenha())) {
+            throw new IllegalArgumentException("A nova senha e a confirmação de senha não coincidem.");
+        }
+
+        Usuario usuario = usuarioRepository.findById(usuarioLogado.getId())
+                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+
+        if (!passwordEncoder.matches(dto.senhaAtual(), usuario.getSenha())) {
+            throw new IllegalArgumentException("A senha atual está incorreta.");
+        }
+
+        if (passwordEncoder.matches(dto.novaSenha(), usuario.getSenha())) {
+            throw new IllegalArgumentException("A nova senha deve ser diferente da senha atual.");
+        }
+
+        senhaValidator.validarForcaSenha(dto.novaSenha());
+
+        usuario.setSenha(passwordEncoder.encode(dto.novaSenha()));
         usuarioRepository.save(usuario);
     }
 }
