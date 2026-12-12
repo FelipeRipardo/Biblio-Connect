@@ -149,6 +149,10 @@ export function LeitorMaterial() {
                 {baixavel && arquivo && (
                   <a className="botao detalhes__baixar" href={arquivo} target="_blank" rel="noopener noreferrer" download>📥 Baixar</a>
                 )}
+                {arquivo && (
+                  <Link className="botao botao--secundario" to={`/acervo/${material.id}/leitor`}
+                    title="Sumário, busca no texto, marcadores, zoom e modo noturno">📖 Leitor completo</Link>
+                )}
                 <Link className="botao botao--secundario" to="/historico">📜 Histórico</Link>
               </div>
             </header>
