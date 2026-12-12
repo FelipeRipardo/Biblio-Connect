@@ -1,37 +1,37 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/http';
-import { iniciarOuContinuarLeitura, salvarProgresso } from '../../api/leituras';
+import { registrarAcesso, salvarProgresso } from '../../api/leituras';
 import { buscarMaterial } from '../../api/materiais';
 import { BotaoFavorito } from '../../components/BotaoFavorito';
 import { SeloVisibilidade } from '../../components/SeloVisibilidade';
 import { TopoUsuario } from '../../components/TopoUsuario';
 import { useFavoritos } from '../../hooks/useFavoritos';
-import type { Leitura, LeituraProgressoRequest, Material } from '../../types/api';
+import type { HistoricoLeitura, HistoricoProgressoRequest, Material } from '../../types/api';
 import { podeBaixar, urlSegura } from '../../utils/acervo';
-import { percentualLeitura } from '../../utils/leitura';
+import { leituraConcluida, percentualLeitura } from '../../utils/leitura';
 
 const ESPERA_SALVAR = 800; //ms sem mexer na página antes de gravar o progresso
 
 const horaBr = (data: Date) => data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
 //Leitor da biblioteca: abre o arquivo dentro do sistema e guarda no histórico a página onde o usuário parou.
-//Ao abrir, POST /api/leituras cria a leitura (nova) ou devolve a existente (continuar de onde parou).
+//Ao abrir, POST /api/historico/{materialId} cria o registro (nova leitura) ou devolve o existente (continuar de onde parou).
+//A leitura fica concluída quando a página atual chega ao total de páginas (o back-end não tem um campo "concluída").
 export function LeitorMaterial() {
   const { id } = useParams();
   const [material, setMaterial] = useState<Material | null>(null);
-  const [leitura, setLeitura] = useState<Leitura | null>(null);
+  const [leitura, setLeitura] = useState<HistoricoLeitura | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [pagina, setPagina] = useState(1);
   const [totalPaginas, setTotalPaginas] = useState<number | null>(null);
-  const [concluida, setConcluida] = useState(false);
   const [estadoSalvo, setEstadoSalvo] = useState<string | null>(null);
   const [retomada, setRetomada] = useState(false);
   const favoritos = useFavoritos();
 
   //Último progresso ainda não gravado: enviado ao sair da tela
-  const pendente = useRef<LeituraProgressoRequest | null>(null);
-  const leituraId = useRef<number | null>(null);
+  const pendente = useRef<HistoricoProgressoRequest | null>(null);
+  const materialId = useRef<number | null>(null);
 
   useEffect(() => {
     const numero = Number(id);
@@ -40,16 +40,15 @@ export function LeitorMaterial() {
       return;
     }
     let ativo = true;
-    Promise.all([buscarMaterial(numero), iniciarOuContinuarLeitura(numero)])
+    Promise.all([buscarMaterial(numero), registrarAcesso(numero)])
       .then(([m, l]) => {
         if (!ativo) return;
         setMaterial(m);
         setLeitura(l);
-        leituraId.current = l.id;
+        materialId.current = numero;
         setPagina(l.paginaAtual);
         setTotalPaginas(l.totalPaginas);
-        setConcluida(l.concluida);
-        setRetomada(l.paginaAtual > 1 && !l.concluida);
+        setRetomada(l.paginaAtual > 1 && !leituraConcluida(l));
       })
       .catch((err) => ativo && setErro(err instanceof ApiError ? err.message : 'Não foi possível abrir o material.'));
     return () => {
@@ -60,19 +59,16 @@ export function LeitorMaterial() {
   //Grava o progresso alguns instantes depois da última mudança de página
   useEffect(() => {
     if (!leitura) return;
-    const dados = { paginaAtual: pagina, totalPaginas, concluida };
-    if (
-      dados.paginaAtual === leitura.paginaAtual &&
-      dados.totalPaginas === leitura.totalPaginas &&
-      dados.concluida === leitura.concluida
-    ) {
+    //Total vazio não é enviado: o back-end ignora campos nulos e mantém o total já salvo
+    const dados = { paginaAtual: pagina, totalPaginas };
+    if (dados.paginaAtual === leitura.paginaAtual && (dados.totalPaginas === null || dados.totalPaginas === leitura.totalPaginas)) {
       pendente.current = null;
       return;
     }
     pendente.current = dados;
     setEstadoSalvo('Salvando...');
     const espera = window.setTimeout(() => {
-      salvarProgresso(leitura.id, dados)
+      salvarProgresso(leitura.material.id, dados)
         .then((salva) => {
           pendente.current = null;
           setLeitura(salva);
@@ -81,12 +77,12 @@ export function LeitorMaterial() {
         .catch((err) => setEstadoSalvo(err instanceof ApiError ? err.message : 'Não foi possível salvar o progresso.'));
     }, ESPERA_SALVAR);
     return () => window.clearTimeout(espera);
-  }, [leitura, pagina, totalPaginas, concluida]);
+  }, [leitura, pagina, totalPaginas]);
 
   //Saiu do leitor antes do salvamento automático: envia o que faltou
   useEffect(
     () => () => {
-      if (pendente.current && leituraId.current) salvarProgresso(leituraId.current, pendente.current).catch(() => undefined);
+      if (pendente.current && materialId.current) salvarProgresso(materialId.current, pendente.current).catch(() => undefined);
     },
     [],
   );
@@ -106,18 +102,18 @@ export function LeitorMaterial() {
     if (pagina > numero) setPagina(numero);
   }
 
+  //Concluir = ir para a última página; "Ler novamente" volta para a primeira (e a leitura deixa de estar concluída)
   function alternarConcluida() {
-    const nova = !concluida;
-    if (nova && totalPaginas) setPagina(totalPaginas);
-    setConcluida(nova);
-    setRetomada(false);
+    if (concluida) return irPara(1);
+    if (totalPaginas) irPara(totalPaginas);
   }
 
   const arquivo = urlSegura(material?.urlArquivo);
   const baixavel = !!material && podeBaixar(material);
   //Materiais internos abrem sem a barra do visualizador de PDF (onde fica o botão de download)
   const fonte = arquivo && `${arquivo}#page=${pagina}${baixavel ? '' : '&toolbar=0&navpanes=0'}`;
-  const percentual = percentualLeitura({ paginaAtual: pagina, totalPaginas, concluida });
+  const concluida = leituraConcluida({ paginaAtual: pagina, totalPaginas });
+  const percentual = percentualLeitura({ paginaAtual: pagina, totalPaginas });
 
   return (
     <div className="inicio">
@@ -198,8 +194,10 @@ export function LeitorMaterial() {
                 <small>{percentual === null ? 'Informe o total de páginas para ver o percentual' : `${percentual}% lido`}</small>
               </div>
 
-              <button type="button" className={`botao botao--pequeno ${concluida ? 'botao--secundario' : 'botao--verde'}`} onClick={alternarConcluida}>
-                {concluida ? '↺ Marcar como não concluída' : '✓ Concluir leitura'}
+              <button type="button" className={`botao botao--pequeno ${concluida ? 'botao--secundario' : 'botao--verde'}`} onClick={alternarConcluida}
+                disabled={!concluida && !totalPaginas}
+                title={!concluida && !totalPaginas ? 'Informe o total de páginas para concluir a leitura' : undefined}>
+                {concluida ? '↺ Ler novamente do início' : '✓ Concluir leitura'}
               </button>
               <small className="dica leitor__salvo" role="status">{estadoSalvo ?? 'Seu progresso é salvo automaticamente.'}</small>
             </section>

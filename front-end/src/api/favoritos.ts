@@ -7,7 +7,7 @@ export function listarFavoritos(): Promise<Favorito[]> {
 }
 
 export function favoritar(materialId: number): Promise<Favorito> {
-  return post<Favorito>('/favoritos', { materialId });
+  return post<Favorito>(`/favoritos/${materialId}`, undefined);
 }
 
 export function desfavoritar(materialId: number): Promise<MensagemResponse> {

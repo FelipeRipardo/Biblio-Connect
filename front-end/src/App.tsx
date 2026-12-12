@@ -27,6 +27,7 @@ import { LoginGestor } from './pages/LoginGestor';
 import { LoginProfessor } from './pages/LoginProfessor';
 import { PaginaInicial } from './pages/PaginaInicial';
 import { PainelProfessor } from './pages/professor/PainelProfessor';
+import { Recomendacoes } from './pages/recomendacoes/Recomendacoes';
 import { RecuperarSenha } from './pages/RecuperarSenha';
 import { RedefinirSenha } from './pages/RedefinirSenha';
 
@@ -51,6 +52,7 @@ export function App() {
         <Route path="/acervo/:id/ler" element={<RotaProtegida><LeitorMaterial /></RotaProtegida>} />
         <Route path="/favoritos" element={<RotaProtegida><Favoritos /></RotaProtegida>} />
         <Route path="/historico" element={<RotaProtegida><HistoricoLeituras /></RotaProtegida>} />
+        <Route path="/recomendacoes" element={<RotaProtegida><Recomendacoes /></RotaProtegida>} />
         <Route path="/alterar-senha" element={<RotaProtegida><AlterarSenha /></RotaProtegida>} />
         <Route path="/aluno" element={<RotaProtegida perfil="ALUNO"><AreaAluno /></RotaProtegida>} />
         <Route path="/professor" element={<RotaProtegida perfil="PROFESSOR"><PainelProfessor /></RotaProtegida>} />

@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/http';
-import { listarLeituras } from '../../api/leituras';
+import { buscarProgresso } from '../../api/leituras';
 import { buscarMaterial, excluirMaterial } from '../../api/materiais';
 import { obterSessao } from '../../api/sessao';
 import { BotaoFavorito } from '../../components/BotaoFavorito';
 import { SeloVisibilidade } from '../../components/SeloVisibilidade';
 import { TopoUsuario } from '../../components/TopoUsuario';
 import { useFavoritos } from '../../hooks/useFavoritos';
-import type { Leitura, Material } from '../../types/api';
+import { leituraConcluida } from '../../utils/leitura';
+import type { HistoricoLeitura, Material } from '../../types/api';
 import {
   infoVisibilidade,
   nivelDaSerie,
@@ -36,7 +37,7 @@ export function DetalhesMaterial() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [capaFalhou, setCapaFalhou] = useState(false);
   const [excluindo, setExcluindo] = useState(false);
-  const [leitura, setLeitura] = useState<Leitura | null>(null);
+  const [leitura, setLeitura] = useState<HistoricoLeitura | null>(null);
   const favoritos = useFavoritos();
   //Editar e excluir aparecem só para quem pode alterar o acervo (Administrador e Gestor)
   const perfil = obterSessao()?.perfil;
@@ -54,8 +55,8 @@ export function DetalhesMaterial() {
       .then((m) => ativo && setMaterial(m))
       .catch((err) => ativo && setErro(err instanceof ApiError ? err.message : 'Não foi possível carregar o material.'));
     //Se o usuário já começou este material, o botão vira "Continuar leitura"
-    listarLeituras()
-      .then((lista) => ativo && setLeitura(lista.find((l) => l.material.id === numero) ?? null))
+    buscarProgresso(numero)
+      .then((progresso) => ativo && setLeitura(progresso))
       .catch(() => ativo && setLeitura(null));
     return () => {
       ativo = false;
@@ -100,7 +101,7 @@ export function DetalhesMaterial() {
   const arquivo = urlSegura(material?.urlArquivo);
   const baixavel = !!material && podeBaixar(material);
   const acesso = infoVisibilidade(material?.visibilidade);
-  const textoLer = !leitura ? '📖 Ler Agora' : leitura.concluida ? '📖 Ler novamente' : `📖 Continuar leitura (pág. ${leitura.paginaAtual})`;
+  const textoLer = !leitura ? '📖 Ler Agora' : leituraConcluida(leitura) ? '📖 Ler novamente' : `📖 Continuar leitura (pág. ${leitura.paginaAtual})`;
   const nivel = material?.serie ? nivelDaSerie(material.serie) : null;
 
   return (

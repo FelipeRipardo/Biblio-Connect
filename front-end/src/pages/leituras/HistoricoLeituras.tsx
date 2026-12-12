@@ -1,33 +1,50 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/http';
-import { listarLeituras } from '../../api/leituras';
+import { listarHistorico, removerDoHistorico } from '../../api/leituras';
 import { SeloVisibilidade } from '../../components/SeloVisibilidade';
 import { TopoUsuario } from '../../components/TopoUsuario';
-import type { Leitura } from '../../types/api';
+import type { HistoricoLeitura } from '../../types/api';
 import { rotaLeitura, serieCurta, visualDisciplina } from '../../utils/acervo';
-import { dataHoraBr, percentualLeitura } from '../../utils/leitura';
+import { dataHoraBr, leituraConcluida, percentualLeitura } from '../../utils/leitura';
 
 type Filtro = 'TODAS' | 'ANDAMENTO' | 'CONCLUIDAS';
 
-const FILTROS: { valor: Filtro; rotulo: string; aceita: (l: Leitura) => boolean }[] = [
+const FILTROS: { valor: Filtro; rotulo: string; aceita: (l: HistoricoLeitura) => boolean }[] = [
   { valor: 'TODAS', rotulo: 'Todas', aceita: () => true },
-  { valor: 'ANDAMENTO', rotulo: 'Em andamento', aceita: (l) => !l.concluida },
-  { valor: 'CONCLUIDAS', rotulo: 'Concluídas', aceita: (l) => l.concluida },
+  { valor: 'ANDAMENTO', rotulo: 'Em andamento', aceita: (l) => !leituraConcluida(l) },
+  { valor: 'CONCLUIDAS', rotulo: 'Concluídas', aceita: (l) => leituraConcluida(l) },
 ];
 
 //Histórico de leituras do usuário logado: cada material aberto no leitor gera uma leitura,
-//que guarda a página onde ele parou para continuar depois (GET /api/leituras)
+//que guarda a página onde ele parou para continuar depois (GET /api/historico)
 export function HistoricoLeituras() {
-  const [leituras, setLeituras] = useState<Leitura[] | null>(null);
+  const [leituras, setLeituras] = useState<HistoricoLeitura[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Filtro>('TODAS');
 
   useEffect(() => {
-    listarLeituras()
-      .then((lista) => setLeituras([...lista].sort((a, b) => b.ultimoAcessoEm.localeCompare(a.ultimoAcessoEm))))
+    listarHistorico()
+      .then((lista) => setLeituras([...lista].sort((a, b) => b.acessadoEm.localeCompare(a.acessadoEm))))
       .catch((err) => setErro(err instanceof ApiError ? err.message : 'Não foi possível carregar seu histórico.'));
   }, []);
+
+  const [removendo, setRemovendo] = useState<number | null>(null);
+
+  //DELETE /api/historico/{materialId}: apaga o progresso salvo daquele material
+  async function remover(leitura: HistoricoLeitura) {
+    if (!window.confirm(`Remover "${leitura.material.titulo}" do seu histórico? A página onde você parou será perdida.`)) return;
+    setRemovendo(leitura.material.id);
+    setErro(null);
+    try {
+      await removerDoHistorico(leitura.material.id);
+      setLeituras((atual) => atual?.filter((l) => l.id !== leitura.id) ?? null);
+    } catch (err) {
+      setErro(err instanceof ApiError ? err.message : 'Não foi possível remover do histórico.');
+    } finally {
+      setRemovendo(null);
+    }
+  }
 
   const lista = leituras ?? [];
   const visiveis = lista.filter(FILTROS.find((f) => f.valor === filtro)!.aceita);
@@ -70,7 +87,9 @@ export function HistoricoLeituras() {
 
         {visiveis.length > 0 && (
           <ul className="historico">
-            {visiveis.map((l) => <ItemHistorico key={l.id} leitura={l} />)}
+            {visiveis.map((l) => (
+              <ItemHistorico key={l.id} leitura={l} removendo={removendo === l.material.id} onRemover={() => remover(l)} />
+            ))}
           </ul>
         )}
       </main>
@@ -78,8 +97,15 @@ export function HistoricoLeituras() {
   );
 }
 
-function ItemHistorico({ leitura }: { leitura: Leitura }) {
+interface ItemHistoricoProps {
+  leitura: HistoricoLeitura;
+  removendo: boolean;
+  onRemover: () => void;
+}
+
+function ItemHistorico({ leitura, removendo, onRemover }: ItemHistoricoProps) {
   const { material } = leitura;
+  const concluida = leituraConcluida(leitura);
   const { cor, icone } = visualDisciplina(material.disciplina ?? '');
   const percentual = percentualLeitura(leitura);
 
@@ -96,8 +122,8 @@ function ItemHistorico({ leitura }: { leitura: Leitura }) {
         <div className="etiquetas">
           {material.disciplina && <span className="etiqueta etiqueta--azul">{material.disciplina}</span>}
           <SeloVisibilidade visibilidade={material.visibilidade} />
-          <span className={`etiqueta ${leitura.concluida ? 'etiqueta--verde' : 'etiqueta--roxo'}`}>
-            {leitura.concluida ? '✓ Concluída' : '⏳ Em andamento'}
+          <span className={`etiqueta ${concluida ? 'etiqueta--verde' : 'etiqueta--roxo'}`}>
+            {concluida ? '✓ Concluída' : '⏳ Em andamento'}
           </span>
         </div>
 
@@ -113,13 +139,18 @@ function ItemHistorico({ leitura }: { leitura: Leitura }) {
         </div>
 
         <small className="dica">
-          Iniciada em {dataHoraBr(leitura.iniciadaEm)} · Último acesso em {dataHoraBr(leitura.ultimoAcessoEm)}
+          Último acesso em {dataHoraBr(leitura.acessadoEm)}
         </small>
       </div>
 
-      <Link className={`botao botao--pequeno historico__acao ${leitura.concluida ? 'botao--secundario' : 'botao--verde'}`} to={rotaLeitura(material.id)}>
-        {leitura.concluida ? '📖 Ler novamente' : '▶ Continuar leitura'}
-      </Link>
+      <div className="historico__acao">
+        <Link className={`botao botao--pequeno ${concluida ? 'botao--secundario' : 'botao--verde'}`} to={rotaLeitura(material.id)}>
+          {concluida ? '📖 Ler novamente' : '▶ Continuar leitura'}
+        </Link>
+        <button type="button" className="botao botao--secundario botao--pequeno historico__remover" onClick={onRemover} disabled={removendo}>
+          {removendo ? 'Removendo...' : '🗑 Remover'}
+        </button>
+      </div>
     </li>
   );
 }

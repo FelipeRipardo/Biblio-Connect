@@ -203,27 +203,40 @@ export interface AlterarSenhaRequest {
   confirmarNovaSenha: string;
 }
 
-//Resposta de GET /api/favoritos: materiais favoritados pelo usuário logado
+//FavoritoResponseDTO: resposta de GET /api/favoritos e POST /api/favoritos/{materialId}
 export interface Favorito {
+  id: number;
+  usuarioId: number;
   material: Material;
   favoritadoEm: string;
 }
 
-//Uma leitura do usuário logado: criada ao iniciar um material e atualizada a cada página lida.
-//Resposta de GET /api/leituras (histórico), POST /api/leituras e PUT /api/leituras/{id}
-export interface Leitura {
+//HistoricoResponseDTO: um registro por usuário e material, com a página onde o usuário parou.
+//Resposta de GET /api/historico, GET/POST/PUT /api/historico/{materialId}
+export interface HistoricoLeitura {
   id: number;
+  usuarioId: number;
+  nomeUsuario: string;
   material: Material;
-  paginaAtual: number; //Página onde o usuário parou (começa em 1)
-  totalPaginas: number | null; //Informado pelo leitor; nulo enquanto o usuário não souber o total
-  concluida: boolean;
-  iniciadaEm: string;
-  ultimoAcessoEm: string;
+  paginaAtual: number; //Começa em 1
+  totalPaginas: number | null; //Nulo enquanto o leitor não informar o total
+  percentualConcluido: number; //0 a 100 (0 também quando o total de páginas é desconhecido)
+  acessadoEm: string; //Último acesso
 }
 
-//Corpo de PUT /api/leituras/{id}
-export interface LeituraProgressoRequest {
-  paginaAtual: number;
-  totalPaginas: number | null;
-  concluida: boolean;
+//HistoricoProgressoRequestDTO: corpo de POST/PUT /api/historico/{materialId}.
+//Campos nulos são ignorados pelo back-end (não é possível "apagar" o total de páginas)
+export interface HistoricoProgressoRequest {
+  paginaAtual?: number | null;
+  totalPaginas?: number | null;
+}
+
+//Resposta de GET /api/recomendacoes?limite=10 (RecomendacoesResponseDTO)
+//baseadoEmInteresses = false quando o usuário não escolheu interesses (ou não há materiais nas categorias escolhidas):
+//nesse caso "materiais" traz as sugestões mais recentes do acervo e "motivo" explica o porquê
+export interface RecomendacoesResponse {
+  baseadoEmInteresses: boolean;
+  motivo: string;
+  categoriasBase: CategoriaMaterial[]; //Interesses cadastrados do usuário (vazio se ainda não escolheu)
+  materiais: Material[];
 }

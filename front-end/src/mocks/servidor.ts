@@ -1,7 +1,7 @@
 import { encerrarSessao, obterSessao, salvarSessao } from '../api/sessao';
-import type { CategoriaMaterial, Favorito, Leitura, Material, Perfil } from '../types/api';
+import type { CategoriaMaterial, Favorito, HistoricoLeitura, Material, Perfil } from '../types/api';
 import { senhaForte, REGRA_SENHA } from '../utils/senha';
-import { USUARIOS_MOCK, bancoInicial, diasAtrasIso, type BancoMock, type LeituraMock } from './dados';
+import { USUARIOS_MOCK, bancoInicial, diasAtrasIso, type BancoMock, type FavoritoMock, type HistoricoMock } from './dados';
 
 //Modo de visualização: substitui o fetch de /api/* por respostas fictícias, para ver as telas sem back-end e sem login.
 //Só existe em desenvolvimento (import.meta.env.DEV) e só fica ativo depois de abrir /preview.
@@ -121,63 +121,119 @@ function rotear(banco: BancoMock, metodo: string, caminho: string, params: URLSe
   const usuarioId = obterSessao()?.id;
   const materialPorId = (materialId: number) => banco.materiais.find((m) => m.id === materialId);
 
+  //Mesma regra do RecomendacaoService: prioriza materiais não concluídos e, entre eles, os ainda não abertos
+  if (caminho === '/recomendacoes' && metodo === 'GET') {
+    if (!usuarioId) return erro(401, 'Sua sessão não é válida. Faça login novamente.');
+    const pedido = Number(params.get('limite') ?? 10);
+    const limite = !Number.isFinite(pedido) || pedido < 1 ? 10 : Math.min(Math.trunc(pedido), 50);
+    const categoriasBase = banco.interesses.filter((i) => i.usuarioId === usuarioId).map((i) => i.categoria).sort();
+    const historico = banco.historico.filter((h) => h.usuarioId === usuarioId);
+    const concluidos = new Set(historico.filter((h) => h.totalPaginas && h.paginaAtual >= h.totalPaginas).map((h) => h.materialId));
+    const acessados = new Set(historico.map((h) => h.materialId));
+    const acervo = [...banco.materiais].sort((a, b) => b.id - a.id); //Mais recentes primeiro
+    const semConcluidos = (lista: Material[]) => {
+      const filtrada = lista.filter((m) => !concluidos.has(m.id));
+      return filtrada.length > 0 ? filtrada : lista;
+    };
+
+    const daCategoria = acervo.filter((m) => categoriasBase.includes(m.categoria));
+    if (daCategoria.length > 0) {
+      const materiais = semConcluidos(daCategoria)
+        .sort((a, b) => Number(acessados.has(a.id)) - Number(acessados.has(b.id)) || b.id - a.id)
+        .slice(0, limite);
+      return [200, { baseadoEmInteresses: true, motivo: 'Recomendações personalizadas com base nas suas categorias de interesse.', categoriasBase, materiais }];
+    }
+    const motivo = categoriasBase.length === 0
+      ? 'Sugestões recentes do acervo. Cadastre seus interesses para receber recomendações personalizadas.'
+      : 'Ainda não há materiais disponíveis nas suas categorias de interesse. Exibindo sugestões recentes do acervo.';
+    return [200, { baseadoEmInteresses: false, motivo, categoriasBase, materiais: semConcluidos(acervo).slice(0, limite) }];
+  }
+
+  //FavoritoController: POST /favoritos/{materialId}, GET /favoritos, DELETE /favoritos/{materialId}
   if (recurso === 'favoritos') {
     if (!usuarioId) return erro(401, 'Sua sessão não é válida. Faça login novamente.');
-    const doUsuario = banco.favoritos.filter((f) => f.usuarioId === usuarioId);
-    if (metodo === 'GET') {
-      const lista: Favorito[] = doUsuario
-        .map((f) => ({ material: materialPorId(f.materialId)!, favoritadoEm: f.favoritadoEm }))
-        .filter((f) => f.material);
+    const comMaterial = (f: FavoritoMock): Favorito | null => {
+      const material = materialPorId(f.materialId);
+      return material ? { id: f.id, usuarioId: f.usuarioId, material, favoritadoEm: f.favoritadoEm } : null;
+    };
+    if (metodo === 'GET' && id === null) {
+      const lista = banco.favoritos
+        .filter((f) => f.usuarioId === usuarioId)
+        .sort((a, b) => b.favoritadoEm.localeCompare(a.favoritadoEm))
+        .map(comMaterial)
+        .filter(Boolean);
       return [200, lista];
     }
-    if (metodo === 'POST') {
-      const material = materialPorId(Number(corpo.materialId));
-      if (!material) return erro(404, `Material educacional não encontrado com o ID: ${corpo.materialId}`);
-      if (doUsuario.some((f) => f.materialId === material.id)) return erro(400, 'Este material já está nos seus favoritos.');
-      const novo = { usuarioId, materialId: material.id, favoritadoEm: agora() };
+    if (metodo === 'POST' && id !== null) {
+      if (banco.favoritos.some((f) => f.usuarioId === usuarioId && f.materialId === id)) return erro(400, 'Este material já está na sua lista de favoritos.');
+      if (!materialPorId(id)) return erro(400, `Material educacional não encontrado com o ID: ${id}`);
+      const novo: FavoritoMock = { id: banco.proximoId++, usuarioId, materialId: id, favoritadoEm: agora() };
       banco.favoritos.push(novo);
-      return [201, { material, favoritadoEm: novo.favoritadoEm }];
+      return [201, comMaterial(novo)];
     }
-    if (metodo === 'DELETE') {
+    if (metodo === 'DELETE' && id !== null) {
       const indice = banco.favoritos.findIndex((f) => f.usuarioId === usuarioId && f.materialId === id);
-      if (indice < 0) return erro(404, 'Este material não está nos seus favoritos.');
+      if (indice < 0) return erro(404, 'Este material não consta nos seus favoritos.');
       banco.favoritos.splice(indice, 1);
-      return [200, { mensagem: 'Material removido dos favoritos.' }];
+      return [200, { mensagem: 'Material removido dos favoritos com sucesso.' }];
     }
   }
 
-  if (recurso === 'leituras') {
+  //HistoricoAcessoController: um registro por usuário e material, identificado pelo materialId
+  if (recurso === 'historico') {
     if (!usuarioId) return erro(401, 'Sua sessão não é válida. Faça login novamente.');
-    const comMaterial = (l: LeituraMock): Leitura | null => {
-      const material = materialPorId(l.materialId);
-      const { usuarioId: _, materialId: __, ...dados } = l;
-      return material ? { ...dados, material } : null;
+    const usuario = Object.values(USUARIOS_MOCK).find((u) => u.id === usuarioId);
+    const resposta = (h: HistoricoMock): HistoricoLeitura | null => {
+      const material = materialPorId(h.materialId);
+      if (!material) return null;
+      const bruto = h.totalPaginas ? (h.paginaAtual / h.totalPaginas) * 100 : 0;
+      return {
+        id: h.id,
+        usuarioId: h.usuarioId,
+        nomeUsuario: usuario?.nome ?? '',
+        material,
+        paginaAtual: h.paginaAtual,
+        totalPaginas: h.totalPaginas,
+        percentualConcluido: Math.min(100, Math.round(bruto * 10) / 10),
+        acessadoEm: h.acessadoEm,
+      };
     };
+    const registro = () => banco.historico.find((h) => h.usuarioId === usuarioId && h.materialId === id);
+
+    if (metodo === 'GET' && id === null) {
+      const lista = banco.historico
+        .filter((h) => h.usuarioId === usuarioId)
+        .sort((a, b) => b.acessadoEm.localeCompare(a.acessadoEm))
+        .map(resposta)
+        .filter(Boolean);
+      return [200, lista];
+    }
     if (metodo === 'GET') {
-      return [200, banco.leituras.filter((l) => l.usuarioId === usuarioId).map(comMaterial).filter(Boolean)];
+      const h = registro();
+      return h ? [200, resposta(h)] : erro(404, 'Nenhum progresso de leitura encontrado para este material.');
     }
-    //Inicia uma nova leitura ou retoma a existente, atualizando o último acesso
-    if (metodo === 'POST') {
-      const material = materialPorId(Number(corpo.materialId));
-      if (!material) return erro(404, `Material educacional não encontrado com o ID: ${corpo.materialId}`);
-      let leitura = banco.leituras.find((l) => l.usuarioId === usuarioId && l.materialId === material.id);
-      if (leitura) {
-        leitura.ultimoAcessoEm = agora();
-        return [200, comMaterial(leitura)];
+    //POST registra o acesso (cria com página 1 se não existir); PUT grava o progresso. Campos nulos são ignorados.
+    if ((metodo === 'POST' || metodo === 'PUT') && id !== null) {
+      if (!materialPorId(id)) return erro(400, `Material educacional não encontrado com o ID: ${id}`);
+      const pagina = corpo?.paginaAtual ?? null;
+      const total = corpo?.totalPaginas ?? null;
+      if (pagina !== null && (!Number.isInteger(pagina) || pagina < 1)) return erro(400, 'Dados inválidos. A página atual deve ser no mínimo 1.');
+      if (total !== null && (!Number.isInteger(total) || total < 1)) return erro(400, 'Dados inválidos. O total de páginas deve ser no mínimo 1.');
+      let h = registro();
+      if (!h) {
+        h = { id: banco.proximoId++, usuarioId, materialId: id, paginaAtual: 1, totalPaginas: null, acessadoEm: agora() };
+        banco.historico.push(h);
       }
-      leitura = { id: banco.proximoId++, usuarioId, materialId: material.id, paginaAtual: 1, totalPaginas: null, concluida: false, iniciadaEm: agora(), ultimoAcessoEm: agora() };
-      banco.leituras.push(leitura);
-      return [201, comMaterial(leitura)];
+      if (total !== null) h.totalPaginas = total;
+      if (pagina !== null) h.paginaAtual = h.totalPaginas !== null ? Math.min(pagina, h.totalPaginas) : pagina;
+      h.acessadoEm = agora();
+      return [metodo === 'POST' ? 201 : 200, resposta(h)];
     }
-    if (metodo === 'PUT') {
-      const leitura = banco.leituras.find((l) => l.id === id && l.usuarioId === usuarioId);
-      if (!leitura) return erro(404, 'Leitura não encontrada.');
-      const pagina = Number(corpo.paginaAtual);
-      const total = corpo.totalPaginas === null ? null : Number(corpo.totalPaginas);
-      if (!Number.isInteger(pagina) || pagina < 1) return erro(400, 'A página atual deve ser maior que zero.');
-      if (total !== null && (!Number.isInteger(total) || total < pagina)) return erro(400, 'O total de páginas não pode ser menor que a página atual.');
-      Object.assign(leitura, { paginaAtual: pagina, totalPaginas: total, concluida: !!corpo.concluida, ultimoAcessoEm: agora() });
-      return [200, comMaterial(leitura)];
+    if (metodo === 'DELETE' && id !== null) {
+      const indice = banco.historico.findIndex((h) => h.usuarioId === usuarioId && h.materialId === id);
+      if (indice < 0) return erro(404, 'Este material não consta no seu histórico de leitura.');
+      banco.historico.splice(indice, 1);
+      return [200, { mensagem: 'Material removido do histórico de leitura com sucesso.' }];
     }
   }
 
@@ -218,7 +274,7 @@ function rotear(banco: BancoMock, metodo: string, caminho: string, params: URLSe
       if (indice < 0) return naoEncontrado;
       banco.materiais.splice(indice, 1);
       banco.favoritos = banco.favoritos.filter((f) => f.materialId !== id);
-      banco.leituras = banco.leituras.filter((l) => l.materialId !== id);
+      banco.historico = banco.historico.filter((h) => h.materialId !== id);
       return [200, { mensagem: 'Material removido do acervo com sucesso.' }];
     }
   }

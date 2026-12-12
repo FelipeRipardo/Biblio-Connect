@@ -2,18 +2,20 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { buscarAluno } from '../../api/alunos';
 import { ApiError } from '../../api/http';
-import { listarLeituras } from '../../api/leituras';
+import { listarHistorico } from '../../api/leituras';
 import { encerrarSessao, obterSessao } from '../../api/sessao';
 import { Avatar } from '../../components/Avatar';
-import type { Aluno, Leitura } from '../../types/api';
+import { SecaoRecomendacoes } from '../../components/Recomendacoes';
+import type { Aluno, HistoricoLeitura } from '../../types/api';
 import { rotaLeitura, visualDisciplina } from '../../utils/acervo';
 import { serieTurmaCurta } from '../../utils/escola';
-import { percentualLeitura } from '../../utils/leitura';
+import { leituraConcluida, percentualLeitura } from '../../utils/leitura';
 
 //Itens do menu do wireframe; "Downloads" ainda não tem tela (o download é feito nos detalhes do material público)
 const MENU: { icone: string; rotulo: string; ativo?: boolean; rota?: string }[] = [
   { icone: '📊', rotulo: 'Visão Geral', ativo: true },
   { icone: '🔍', rotulo: 'Acervo Digital', rota: '/acervo' },
+  { icone: '✨', rotulo: 'Recomendações', rota: '/recomendacoes' },
   { icone: '📚', rotulo: 'Minhas Leituras', rota: '/historico' },
   { icone: '📥', rotulo: 'Downloads' },
   { icone: '⭐', rotulo: 'Favoritos', rota: '/favoritos' },
@@ -29,11 +31,12 @@ export function AreaAluno() {
   const sessao = obterSessao()!;
   const [aluno, setAluno] = useState<Aluno | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [leituras, setLeituras] = useState<Leitura[] | null>(null);
+  const [leituras, setLeituras] = useState<HistoricoLeitura[] | null>(null);
 
   useEffect(() => {
-    listarLeituras()
-      .then((lista) => setLeituras([...lista].sort((a, b) => b.ultimoAcessoEm.localeCompare(a.ultimoAcessoEm))))
+    //Só as leituras em andamento, do acesso mais recente para o mais antigo
+    listarHistorico()
+      .then((lista) => setLeituras(lista.filter((l) => !leituraConcluida(l)).sort((a, b) => b.acessadoEm.localeCompare(a.acessadoEm))))
       .catch(() => setLeituras([]));
   }, []);
 
@@ -127,12 +130,12 @@ export function AreaAluno() {
             <article className="cartao">
               <h2 className="cartao__titulo">📖 Continue de onde parou</h2>
               {!leituras && <p className="vazio">Carregando...</p>}
-              {leituras?.filter((l) => !l.concluida).length === 0 && (
+              {leituras?.length === 0 && (
                 <p className="vazio">Nenhuma leitura em andamento. Abra um material do acervo para começar.</p>
               )}
-              {leituras && leituras.filter((l) => !l.concluida).length > 0 && (
+              {leituras && leituras.length > 0 && (
                 <ul className="atividades">
-                  {leituras.filter((l) => !l.concluida).slice(0, 3).map((l) => {
+                  {leituras.slice(0, 3).map((l) => {
                     const percentual = percentualLeitura(l);
                     return (
                       <li key={l.id}>
@@ -152,6 +155,8 @@ export function AreaAluno() {
               </div>
             </article>
           </section>
+
+          <SecaoRecomendacoes limite={4} compacta />
         </main>
       </div>
     </div>
