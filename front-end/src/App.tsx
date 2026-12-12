@@ -7,6 +7,7 @@ import { LeitorMaterial } from './pages/acervo/LeitorMaterial';
 import { AlterarSenha } from './pages/AlterarSenha';
 import { Favoritos } from './pages/leituras/Favoritos';
 import { HistoricoLeituras } from './pages/leituras/HistoricoLeituras';
+import { MeusInteresses } from './pages/interesses/MeusInteresses';
 import { Preview, SeloPreview } from './mocks/Preview';
 import { CadastroAluno } from './pages/admin/CadastroAluno';
 import { CadastroGestor } from './pages/admin/CadastroGestor';
@@ -53,6 +54,7 @@ export function App() {
         <Route path="/favoritos" element={<RotaProtegida><Favoritos /></RotaProtegida>} />
         <Route path="/historico" element={<RotaProtegida><HistoricoLeituras /></RotaProtegida>} />
         <Route path="/recomendacoes" element={<RotaProtegida><Recomendacoes /></RotaProtegida>} />
+        <Route path="/interesses" element={<RotaProtegida><MeusInteresses /></RotaProtegida>} />
         <Route path="/alterar-senha" element={<RotaProtegida><AlterarSenha /></RotaProtegida>} />
         <Route path="/aluno" element={<RotaProtegida perfil="ALUNO"><AreaAluno /></RotaProtegida>} />
         <Route path="/professor" element={<RotaProtegida perfil="PROFESSOR"><PainelProfessor /></RotaProtegida>} />
