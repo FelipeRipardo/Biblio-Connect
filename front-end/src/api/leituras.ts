@@ -19,7 +19,10 @@ export async function buscarProgresso(materialId: number): Promise<HistoricoLeit
 //Abre um material no leitor: cria o registro (página 1) se for a primeira vez ou devolve o existente
 //com a página onde o usuário parou, atualizando a data do último acesso
 export function registrarAcesso(materialId: number): Promise<HistoricoLeitura> {
-  return post<HistoricoLeitura>(`/historico/${materialId}`, undefined);
+  //Na primeira leitura, duas chamadas ao mesmo tempo (o React em desenvolvimento roda o efeito duas vezes, ou duas abas)
+  //tentam criar o mesmo registro e uma delas falha. Tentar de novo uma vez encontra o registro já criado.
+  const registrar = () => post<HistoricoLeitura>(`/historico/${materialId}`, undefined);
+  return registrar().catch(() => registrar());
 }
 
 //Grava a página atual e o total de páginas (o back-end limita a página ao total)

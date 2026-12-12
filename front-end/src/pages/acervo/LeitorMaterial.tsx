@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import type { PDFDocumentLoadingTask } from 'pdfjs-dist';
 import { ApiError } from '../../api/http';
 import { registrarAcesso, salvarProgresso } from '../../api/leituras';
 import { buscarMaterial } from '../../api/materiais';
@@ -86,6 +87,36 @@ export function LeitorMaterial() {
     },
     [],
   );
+
+  //Descobre sozinho quantas páginas o PDF tem: assim "Próxima" para na última página e a leitura pode ser concluída.
+  //Se o arquivo não puder ser lido (outro site bloqueando, não é PDF...), o total continua sendo informado à mão.
+  const urlArquivo = urlSegura(material?.urlArquivo);
+  useEffect(() => {
+    if (!urlArquivo) return;
+    let ativo = true;
+    let tarefa: PDFDocumentLoadingTask | null = null;
+    (async () => {
+      try {
+        const [pdfjs, { default: worker }] = await Promise.all([
+          import('pdfjs-dist'),
+          import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+        ]);
+        if (!ativo) return;
+        pdfjs.GlobalWorkerOptions.workerSrc = worker;
+        tarefa = pdfjs.getDocument({ url: urlArquivo });
+        const { numPages } = await tarefa.promise;
+        if (!ativo) return;
+        setTotalPaginas(numPages);
+        setPagina((atual) => Math.min(atual, numPages));
+      } catch {
+        //Mantém o campo manual
+      }
+    })();
+    return () => {
+      ativo = false;
+      tarefa?.destroy();
+    };
+  }, [urlArquivo]);
 
   function irPara(numero: number) {
     if (!Number.isFinite(numero)) return;
