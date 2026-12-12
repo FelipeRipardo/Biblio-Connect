@@ -10,6 +10,7 @@ const MENU_PROFESSOR: ItemMenu[] = [
   { icone: '📊', rotulo: 'Visão Geral', rota: '/professor', exato: true },
   { icone: '🔍', rotulo: 'Acervo Digital', rota: '/acervo' },
   { icone: '✨', rotulo: 'Recomendações', rota: '/recomendacoes' },
+  { icone: '🎯', rotulo: 'Meus Interesses', rota: '/interesses' },
   { icone: '📚', rotulo: 'Leituras da Turma' },
   { icone: '📖', rotulo: 'Atribuir Leituras' },
   { icone: '👥', rotulo: 'Meus Alunos' },

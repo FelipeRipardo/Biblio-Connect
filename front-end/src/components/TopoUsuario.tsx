@@ -19,6 +19,7 @@ export function TopoUsuario() {
       <div className="inicio__conta">
         <nav className="topo-usuario__links" aria-label="Minha biblioteca">
           <NavLink to="/recomendacoes" className="topo-usuario__link" title="Recomendações"><span aria-hidden="true">✨</span> <span className="topo-usuario__texto">Recomendações</span></NavLink>
+          <NavLink to="/interesses" className="topo-usuario__link" title="Meus interesses"><span aria-hidden="true">🎯</span> <span className="topo-usuario__texto">Interesses</span></NavLink>
           <NavLink to="/favoritos" className="topo-usuario__link" title="Favoritos"><span aria-hidden="true">⭐</span> <span className="topo-usuario__texto">Favoritos</span></NavLink>
           <NavLink to="/historico" className="topo-usuario__link" title="Histórico"><span aria-hidden="true">📜</span> <span className="topo-usuario__texto">Histórico</span></NavLink>
           <NavLink to="/alterar-senha" className="topo-usuario__link" title="Alterar senha"><span aria-hidden="true">🔒</span> <span className="topo-usuario__texto">Alterar senha</span></NavLink>

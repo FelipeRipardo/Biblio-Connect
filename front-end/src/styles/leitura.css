@@ -18,6 +18,20 @@
   color: #fff;
 }
 
+/* No celular os ícones ganham uma linha própria, para o botão Sair não sair da tela */
+@media (max-width: 640px) {
+  .acervo__topo .inicio__conta {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    width: 100%;
+  }
+
+  .topo-usuario__links {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
 /* ---------- Favoritar ---------- */
 .material {
   position: relative;
