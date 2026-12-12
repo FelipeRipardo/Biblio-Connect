@@ -16,6 +16,7 @@ const MENU: { icone: string; rotulo: string; ativo?: boolean; rota?: string }[] 
   { icone: '📊', rotulo: 'Visão Geral', ativo: true },
   { icone: '🔍', rotulo: 'Acervo Digital', rota: '/acervo' },
   { icone: '✨', rotulo: 'Recomendações', rota: '/recomendacoes' },
+  { icone: '🎯', rotulo: 'Meus Interesses', rota: '/interesses' },
   { icone: '📚', rotulo: 'Minhas Leituras', rota: '/historico' },
   { icone: '📥', rotulo: 'Downloads' },
   { icone: '⭐', rotulo: 'Favoritos', rota: '/favoritos' },
